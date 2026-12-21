@@ -1,0 +1,12 @@
+[
+  {"name": "Python.org", "url": "https://www.python.org/", "category": "Language"},
+  {"name": "Rust-Lang", "url": "https://www.rust-lang.org/", "category": "Language"},
+  {"name": "SQLite", "url": "https://sqlite.org/", "category": "Database"},
+  {"name": "Ghostty", "url": "https://ghostty.org/", "category": "Terminal"},
+  {"name": "FastAPI", "url": "https://fastapi.tiangolo.com/", "category": "Framework"},
+  {"name": "Anthropic Docs", "url": "https://docs.anthropic.com/", "category": "AI Docs"},
+  {"name": "Cloudflare Docs", "url": "https://developers.cloudflare.com/", "category": "Cloud"},
+  {"name": "Stripe", "url": "https://stripe.com/", "category": "Payments"},
+  {"name": "Linear", "url": "https://linear.app/", "category": "SaaS"},
+  {"name": "Vercel", "url": "https://vercel.com/", "category": "Hosting"}
+]

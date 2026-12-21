@@ -1,0 +1,80 @@
+# real200
+
+**HTTP 200 never proves your site works.**
+
+`real200` is a zero-dependency Python CLI that checks what uptime pings miss: ghost downloads returning 0 bytes or HTML login walls, empty SPA shells, soft-404s disguised as `200 OK`, duplicate `/en` routes, `?lang=` crawl-budget traps, empty-shell JSON-LD schemas, and blocked AI crawlers (`GPTBot`, `OAI-SearchBot`, `PerplexityBot`, `ClaudeBot`).
+
+Every run outputs a deterministic scorecard (`A+` to `F`), a shareable `1200x630` dark-mode SVG receipt card, and a shields-style README badge — with zero external libraries and zero account signup.
+
+---
+
+## 30-Second Quick Start
+
+> Prefer a browser? Try the free hosted checker & live benchmark index at **[makeplum.com/real200](https://makeplum.com/real200/)** (zero signup).
+
+```bash
+git clone https://github.com/grantleyzyf-spec/real200.git
+cd real200
+python3 -m real200 https://example.com --card card.svg --badge badge.svg
+```
+
+Or install locally in editable mode:
+
+```bash
+pip install -e .
+real200 check https://example.com --fail-under 85
+```
+
+### Sample Terminal Output
+
+```text
+real200 v0.1.0  |  https://example.com/
+====================================================================
+Grade: A+ (100/100)  |  HTTP 200  |  Ghost-200 leaks: 0  |  TTFB: 142ms
+Words: 640  |  Bytes: 24810  |  Redirects: 0  |  Schemas: 2  |  Downloads checked: 1
+Robots: HTTP 200 (7/7 bots allowed)  |  llms.txt: HTTP 200 (18 links)
+--------------------------------------------------------------------
+[PASS] Zero silent leaks detected beyond HTTP 200.
+====================================================================
+```
+
+---
+
+## What `real200` Catches Beyond HTTP 200
+
+| Check Category | Silent Failure Caught | Severity |
+| :--- | :--- | :---: |
+| **Content Truth** | Empty SPA shells (`<30` visible words), soft-404 / "Page Not Found" / "Lorem ipsum" served with `HTTP 200`, slow TTFB (`>1500ms`) | `P0` / `P1` |
+| **Download Byte Truth** | `.zip` / `.pdf` / `.dmg` / `download` links returning `404`, `0` bytes, or `text/html` login walls masquerading as archives | `P0` |
+| **Redirects & Param Traps** | Infinite redirect loops, multi-hop chains, `/en` returning `200` identical to `/` instead of `301`, crawlable `?lang=` / `?utm_` internal link loops | `P0` / `P1` |
+| **SEO & Schema Integrity** | Missing `<title>`, `<h1>`, or `<link rel="canonical">`, invalid JSON-LD, and **empty-shell schemas** (blank/null properties that hurt AI citation rates) | `P0` / `P1` |
+| **AI Search Readiness** | `robots.txt` blocking `Googlebot`, `Bingbot`, `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, or `ClaudeBot`; `/llms.txt` availability and link bloat | `P0` / `P2` |
+| **Interactive CTA Signals** | Primary `Buy / Download / Upgrade / Start` anchors wired to `href="#"` with no click handler | `P1` |
+
+---
+
+## CI / GitHub Actions Usage
+
+Exit codes are built for CI pipelines:
+- `0`: Passed with zero `P0` silent leaks (and `score >= --fail-under` if set)
+- `1`: Found one or more `P0` leaks or score fell below `--fail-under`
+- `2`: Network or argument failure
+
+```yaml
+- name: Verify live site beyond HTTP 200
+  run: python3 -m real200 check https://yoursite.com --fail-under 85 --card report.svg --badge badge.svg
+```
+
+---
+
+## Daily Public Truth Index (Community Benchmark)
+
+`real200` ships with an automated public benchmark runner (`real200 benchmark`) that audits sites in [`benchmarks/targets.json`](benchmarks/targets.json), logs daily score diffs in `benchmarks/history.jsonl`, and compiles a static searchable leaderboard in `site/index.html`.
+
+Want your open-source site or indie product tracked on the public index? Open a Pull Request adding one line to `benchmarks/targets.json`.
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

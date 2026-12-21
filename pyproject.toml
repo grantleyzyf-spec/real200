@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "real200"
+version = "0.1.0"
+description = "HTTP 200 never proves your site works. Zero-dependency CLI that catches ghost downloads, soft-404 shells, redirect/param traps, empty JSON-LD schemas, and AI crawler blocks — with shareable SVG receipt cards and README badges."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+keywords = ["http", "monitoring", "seo", "geo", "llms-txt", "cli", "audit", "uptime", "ci"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.scripts]
+real200 = "real200.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["real200*"]

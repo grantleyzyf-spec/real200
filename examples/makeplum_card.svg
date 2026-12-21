@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B0F17"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="24" y="24" width="1152" height="582" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="64" y="84" fill="#94A3B8" font-size="18" font-weight="700" letter-spacing="2" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">REAL200 · BEYOND HTTP 200 LAUNCH AUDIT</text>
+  <text x="64" y="142" fill="#F8FAFC" font-size="40" font-weight="800" font-family="system-ui,-apple-system,Segoe UI,sans-serif">makeplum.com</text>
+  <text x="64" y="176" fill="#64748B" font-size="17" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Checked 2026-12-21T22:57:14Z  |  HTTP 200  |  P0=0  P1=1  P2=1</text>
+
+  <!-- Grade Badge -->
+  <rect x="964" y="60" width="172" height="124" rx="18" fill="#0B2942" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="1050" y="132" text-anchor="middle" fill="#38BDF8" font-size="62" font-weight="900" font-family="system-ui,-apple-system,Segoe UI,sans-serif">B</text>
+  <text x="1050" y="166" text-anchor="middle" fill="#E2E8F0" font-size="18" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">86 / 100</text>
+
+  <!-- 4 Metric Tiles -->
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace">
+    <rect x="64" y="216" width="250" height="118" rx="14" fill="#111827" stroke="#1F2937"/>
+    <text x="86" y="250" fill="#94A3B8" font-size="14" font-weight="700">GHOST-200 LEAKS</text>
+    <text x="86" y="304" fill="#10B981" font-size="40" font-weight="800">0</text>
+
+    <rect x="338" y="216" width="250" height="118" rx="14" fill="#111827" stroke="#1F2937"/>
+    <text x="360" y="250" fill="#94A3B8" font-size="14" font-weight="700">TTFB / VISIBLE WORDS</text>
+    <text x="360" y="302" fill="#F8FAFC" font-size="30" font-weight="800">1385ms · 1293w</text>
+
+    <rect x="612" y="216" width="250" height="118" rx="14" fill="#111827" stroke="#1F2937"/>
+    <text x="634" y="250" fill="#94A3B8" font-size="14" font-weight="700">AI + SEARCH BOTS</text>
+    <text x="634" y="304" fill="#38BDF8" font-size="38" font-weight="800">7 / 7</text>
+
+    <rect x="886" y="216" width="250" height="118" rx="14" fill="#111827" stroke="#1F2937"/>
+    <text x="908" y="250" fill="#94A3B8" font-size="14" font-weight="700">FILES / SCHEMAS</text>
+    <text x="908" y="302" fill="#F8FAFC" font-size="32" font-weight="800">0 dl · 4 ld</text>
+  </g>
+
+  <!-- Findings header -->
+  <text x="64" y="368" fill="#94A3B8" font-size="15" font-weight="700" letter-spacing="1.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">TOP DIAGNOSTIC SIGNALS</text>
+  <rect x="64" y="384" width="1072" height="48" rx="8" fill="#111827" stroke="#1F2937"/><rect x="78" y="395" width="44" height="26" rx="6" fill="#38BDF8"/><text x="100" y="413" text-anchor="middle" fill="#0B0F17" font-size="14" font-weight="800" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">P2</text><text x="138" y="413" fill="#F3F4F6" font-size="17" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">MODERATE_TTFB: TTFB 1385 ms (&gt; 800 ms target)</text><rect x="64" y="442" width="1072" height="48" rx="8" fill="#111827" stroke="#1F2937"/><rect x="78" y="453" width="44" height="26" rx="6" fill="#F59E0B"/><text x="100" y="471" text-anchor="middle" fill="#0B0F17" font-size="14" font-weight="800" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">P1</text><text x="138" y="471" fill="#F3F4F6" font-size="17" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">EMPTY_SHELL_SCHEMA: 1 JSON-LD schema node(s) look like empty shells (hurts AI citation rates)</text>
+
+  <!-- Footer -->
+  <text x="64" y="582" fill="#64748B" font-size="15" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">HTTP 200 never proves your site works.  ·  github.com/grantleyzyf-spec/real200</text>
+  <text x="1136" y="582" text-anchor="end" fill="#475569" font-size="15" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">MIT Open Source</text>
+</svg>
