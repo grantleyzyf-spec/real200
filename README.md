@@ -1,6 +1,13 @@
 # real200
 
+[![CI](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml)
+[![Daily Benchmark](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-38BDF8.svg)](pyproject.toml)
+
 **HTTP 200 never proves your site works.**
+
+![real200 live audit comparison: FastAPI A+ 100 vs Ghostty D 51](examples/real200_hero_demo.png)
 
 `real200` is a zero-dependency Python CLI that checks what uptime pings miss: ghost downloads returning 0 bytes or HTML login walls, empty SPA shells, soft-404s disguised as `200 OK`, duplicate `/en` routes, `?lang=` crawl-budget traps, empty-shell JSON-LD schemas, and blocked AI crawlers (`GPTBot`, `OAI-SearchBot`, `PerplexityBot`, `ClaudeBot`).
 
