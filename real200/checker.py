@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import datetime as _dt
+import gzip
 import html
 import http.client
 import ipaddress
@@ -15,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
@@ -48,6 +50,44 @@ SOFT_404_PATTERNS = [
     re.compile(r"\bunder\s+construction\b", re.I),
     re.compile(r"\blorem\s+ipsum\b", re.I),
 ]
+
+WAF_200_TITLE_PATTERNS = [
+    re.compile(r"one\s+moment,\s+please", re.I),
+    re.compile(r"just\s+a\s+moment", re.I),
+    re.compile(r"attention\s+required!\s*\|\s*cloudflare", re.I),
+    re.compile(r"checking\s+your\s+browser", re.I),
+]
+
+HTML_MAGIC_PREFIXES = (b"<!doctype", b"<html", b"<head", b"<body", b"<script", b"<?xml")
+
+
+def _safe_urljoin(base: str, href: str) -> Optional[str]:
+    try:
+        joined = urllib.parse.urljoin(base, href)
+        urllib.parse.urlparse(joined)
+        return joined
+    except ValueError:
+        return None
+
+
+def _maybe_decompress(body: bytes, headers: Dict[str, str]) -> bytes:
+    if not body:
+        return body
+    ce = headers.get("content-encoding", "").lower()
+    if "gzip" in ce:
+        try:
+            return gzip.decompress(body)
+        except Exception:
+            return body
+    if "deflate" in ce:
+        try:
+            return zlib.decompress(body)
+        except Exception:
+            try:
+                return zlib.decompress(body, -zlib.MAX_WBITS)
+            except Exception:
+                return body
+    return body
 
 TRAP_PARAMS = {"lang", "utm_source", "utm_medium", "utm_campaign", "ref", "sessionid", "phpsessid"}
 
@@ -282,7 +322,8 @@ def _http_fetch_once(
             status = getattr(resp, "status", resp.getcode())
             final_url = resp.geturl()
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            body = b"" if method == "HEAD" else resp.read(max_bytes)
+            raw_body = b"" if method == "HEAD" else resp.read(max_bytes)
+            body = _maybe_decompress(raw_body, resp_headers) if method != "HEAD" else b""
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             return {
                 "ok": True,
@@ -299,7 +340,8 @@ def _http_fetch_once(
         resp_headers = {k.lower(): v for k, v in e.headers.items()} if e.headers else {}
         body = b""
         try:
-            body = e.read(65536) if method != "HEAD" else b""
+            raw_err = e.read(65536) if method != "HEAD" else b""
+            body = _maybe_decompress(raw_err, resp_headers) if raw_err else b""
         except Exception:
             pass
         return {
@@ -625,40 +667,66 @@ def _probe_download(url: str, timeout: float, ua: str, insecure: bool, public_on
     cl = res["headers"].get("content-length", "")
     ct = res["headers"].get("content-type", "").lower()
     size = int(cl) if cl.isdigit() else -1
-    if res["status"] in (405, 403, 501) or size < 0:
+    head_bytes = b""
+    path_low = urllib.parse.urlparse(url).path.lower()
+    needs_magic_peek = (
+        res["status"] == 200
+        and size > 0
+        and "text/html" not in ct
+        and path_low.endswith((".zip", ".pdf"))
+    )
+    if res["status"] in (405, 403, 501) or size < 0 or needs_magic_peek:
+        range_hdr = "bytes=0-63" if (needs_magic_peek and size > 0 and res["status"] == 200) else "bytes=0-1023"
         rget = _http_fetch(
             url,
             method="GET",
             timeout=timeout,
             ua=ua,
             follow_redirects=True,
-            extra_headers={"Range": "bytes=0-1023"},
+            extra_headers={"Range": range_hdr},
             max_bytes=2048,
             insecure=insecure,
             public_only=public_only,
         )
-        res = rget
-        if res.get("ssrf_blocked"):
+        if rget.get("ssrf_blocked"):
             return {
                 "url": url,
                 "status": 0,
                 "bytes": 0,
                 "content_type": "",
-                "error": res["error"],
+                "head_bytes_hex": "",
+                "magic_mismatch": False,
+                "error": rget["error"],
                 "ssrf_blocked": True,
             }
-        ct = rget["headers"].get("content-type", "").lower()
-        cr = rget["headers"].get("content-range", "")
-        if "/" in cr and cr.split("/")[-1].isdigit():
-            size = int(cr.split("/")[-1])
-        else:
-            cl2 = rget["headers"].get("content-length", "")
-            size = int(cl2) if cl2.isdigit() else len(rget["body"])
+        head_bytes = (rget.get("body") or b"")[:64]
+        if not needs_magic_peek or rget["status"] in (200, 206):
+            if not needs_magic_peek:
+                res = rget
+                ct = rget["headers"].get("content-type", "").lower()
+            cr = rget["headers"].get("content-range", "")
+            if "/" in cr and cr.split("/")[-1].isdigit():
+                size = int(cr.split("/")[-1])
+            elif size < 0:
+                cl2 = rget["headers"].get("content-length", "")
+                size = int(cl2) if cl2.isdigit() else len(rget["body"])
+
+    magic_mismatch = False
+    if head_bytes and "text/html" not in ct:
+        stripped = head_bytes.lstrip().lower()
+        looks_like_html = any(stripped.startswith(p) for p in HTML_MAGIC_PREFIXES)
+        if path_low.endswith(".zip") and looks_like_html and not head_bytes.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")):
+            magic_mismatch = True
+        elif path_low.endswith(".pdf") and looks_like_html and not head_bytes.startswith(b"%PDF-"):
+            magic_mismatch = True
+
     return {
         "url": url,
         "status": res["status"],
         "bytes": size,
         "content_type": ct,
+        "head_bytes_hex": head_bytes[:8].hex(),
+        "magic_mismatch": magic_mismatch,
         "error": res["error"],
         "ssrf_blocked": False,
     }
@@ -699,8 +767,9 @@ def audit_url(
         )
 
     if status != 200 and not ssrf_err:
+        extra_hint = " (likely WAF JS challenge)" if status == 202 else ""
         findings.append(
-            Finding("P0", "content", "NON_200_STATUS", f"Final status is HTTP {status} (expected 200)", final_hop.get("error", ""))
+            Finding("P0", "content", "NON_200_STATUS", f"Final status is HTTP {status} (expected 200){extra_hint}", final_hop.get("error", ""))
         )
 
     # Decode HTML
@@ -718,7 +787,22 @@ def audit_url(
 
     # 2. Content truth (Ghost-200 detection)
     if status == 200:
-        if total_bytes < 512 or word_count < 30:
+        is_waf_200 = (
+            bool(title)
+            and (word_count < 60 or total_bytes < 30_000)
+            and any(p.search(title) for p in WAF_200_TITLE_PATTERNS)
+        )
+        if is_waf_200:
+            findings.append(
+                Finding(
+                    "P0",
+                    "content",
+                    "WAF_CHALLENGE_AS_200",
+                    f"HTTP 200 returned an anti-bot / WAF JS challenge interstitial ({title[:50]})",
+                    final_url,
+                )
+            )
+        elif total_bytes < 512 or word_count < 30:
             findings.append(
                 Finding(
                     "P0",
@@ -766,7 +850,9 @@ def audit_url(
             href = a["href"]
             if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
                 continue
-            full = urllib.parse.urljoin(final_url, href)
+            full = _safe_urljoin(final_url, href)
+            if not full:
+                continue
             path_l = urllib.parse.urlparse(full).path.lower()
             if a["download"] or any(path_l.endswith(ext) for ext in DOWNLOAD_EXTS):
                 if full not in seen_dl:
@@ -789,6 +875,16 @@ def audit_url(
                     findings.append(
                         Finding("P0", "downloads", "GHOST_0BYTE_DOWNLOAD", "Download link returned 200 OK with 0 bytes", dp["url"])
                     )
+                elif dp.get("magic_mismatch"):
+                    findings.append(
+                        Finding(
+                            "P0",
+                            "downloads",
+                            "HTML_DISGUISED_AS_DOWNLOAD",
+                            "Download URL served HTML markup despite binary Content-Type header (magic bytes mismatch)",
+                            f"{dp['url']} ({dp['content_type']}, magic={dp.get('head_bytes_hex', '')})",
+                        )
+                    )
                 elif "text/html" in dp["content_type"] and any(urllib.parse.urlparse(dp["url"]).path.lower().endswith(e) for e in (".zip", ".pdf", ".dmg", ".exe", ".tar.gz")):
                     findings.append(
                         Finding(
@@ -806,7 +902,9 @@ def audit_url(
         href = a["href"]
         if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
             continue
-        full = urllib.parse.urljoin(final_url, href)
+        full = _safe_urljoin(final_url, href)
+        if not full:
+            continue
         p = urllib.parse.urlparse(full)
         if p.netloc == parsed_final.netloc and p.query:
             qs_keys = set(urllib.parse.parse_qs(p.query).keys())

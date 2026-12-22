@@ -2,6 +2,12 @@
 
 All notable changes to `real200` are documented in this file.
 
+## [0.5.4] - 2026-12-22
+- Added automatic `Content-Encoding: gzip` / `deflate` decompression in `_http_fetch_once()` so servers returning forced gzip bodies no longer trigger false `MISSING_TITLE` errors.
+- Added magic-byte sniffing (`Range: bytes=0-63`) on `.zip` and `.pdf` download links to catch HTML login walls mislabeled as `application/octet-stream` or `application/zip`.
+- Added `WAF_CHALLENGE_AS_200` detection for HTTP 200 anti-bot interstitials (`One moment, please...`, `Just a moment...`) and clearer `HTTP 202` WAF hints.
+- Added `_safe_urljoin()` per-link error guarding so malformed bracketed URLs in third-party HTML never raise `ValueError: Invalid IPv6 URL`.
+
 ## [0.5.3] - 2026-12-22
 - Added Official MCP Registry manifest (`server.json`, schema `2025-12-11`) for `io.github.grantleyzyf-spec/real200`.
 - Added automated cosign-verified `mcp-publisher` GitHub OIDC publish step to `.github/workflows/publish-pypi.yml`.

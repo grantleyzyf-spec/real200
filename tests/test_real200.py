@@ -1,6 +1,7 @@
 """End-to-end tests for real200 using a local stdlib HTTP server (zero network needed)."""
 from __future__ import annotations
 
+import gzip
 import http.server
 import json
 import socketserver
@@ -59,6 +60,37 @@ class _MockSiteHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, b"", "application/zip")
         elif p == "/fake.zip":
             self._send(200, b"<html><body>Please sign in to download</body></html>", "text/html; charset=utf-8")
+        elif p == "/mislabeled.zip":
+            self._send(200, b"<!doctype html><html><body>Sign in to download archive</body></html>", "application/octet-stream")
+        elif p == "/gzip-page":
+            filler = " ".join(["Compressed clean page documentation and complete metadata."] * 25)
+            html_bytes = (
+                "<!doctype html><html><head>"
+                "<title>Gzipped Docs Page — Clean Test</title>"
+                "<meta name='description' content='Testing automatic gzip decompression.'>"
+                "<link rel='canonical' href='http://127.0.0.1/gzip-page'>"
+                "</head><body><h1>Gzipped Docs</h1>"
+                f"<p>{filler}</p>"
+                '<a href="http://[::bad-ipv6]/broken">Malformed Link</a>'
+                "</body></html>"
+            ).encode("utf-8")
+            gz = gzip.compress(html_bytes)
+            self._send(200, gz, "text/html; charset=utf-8", {"Content-Encoding": "gzip"})
+        elif p == "/waf-200":
+            self._send(200, b"<!doctype html><html><head><title>One moment, please...</title></head><body><p>Loader</p></body></html>")
+        elif p == "/octet-zip-page":
+            filler = " ".join(["Public archive download portal with transparent release notes."] * 25)
+            page = (
+                "<!doctype html><html><head>"
+                "<title>Archive Portal — Direct Downloads</title>"
+                "<meta name='description' content='Direct archive download page.'>"
+                "<link rel='canonical' href='http://127.0.0.1/octet-zip-page'>"
+                "</head><body><h1>Archive Portal</h1>"
+                f"<p>{filler}</p>"
+                '<a href="/mislabeled.zip">Download Bundle</a>'
+                "</body></html>"
+            )
+            self._send(200, page.encode("utf-8"))
         elif p == "/en":
             self._send(301, b"", "text/plain", {"Location": "/"})
         elif p == "/":
@@ -360,6 +392,23 @@ class TestReal200(unittest.TestCase):
         self.assertEqual(bdata["count"], 2)
         self.assertFalse(bdata["passed"])
         self.assertGreaterEqual(bdata["total_p0"], 1)
+
+    def test_v054_gzip_malformed_href_waf200_and_zip_magic_bytes(self):
+        rep_gz = audit_url(self.base + "/gzip-page")
+        self.assertEqual(rep_gz["http_status"], 200)
+        self.assertEqual(rep_gz["title"], "Gzipped Docs Page — Clean Test")
+        self.assertGreater(rep_gz["word_count"], 120)
+        self.assertEqual(rep_gz["p0"], 0)
+
+        rep_waf = audit_url(self.base + "/waf-200")
+        waf_codes = {f["code"] for f in rep_waf["findings"]}
+        self.assertIn("WAF_CHALLENGE_AS_200", waf_codes)
+        self.assertGreaterEqual(rep_waf["p0"], 1)
+
+        rep_magic = audit_url(self.base + "/octet-zip-page")
+        magic_codes = {f["code"] for f in rep_magic["findings"]}
+        self.assertIn("HTML_DISGUISED_AS_DOWNLOAD", magic_codes)
+        self.assertTrue(rep_magic["downloads"][0]["magic_mismatch"])
 
 
 if __name__ == "__main__":
