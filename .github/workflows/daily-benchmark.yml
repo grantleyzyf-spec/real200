@@ -22,6 +22,6 @@ jobs:
         run: |
           git config user.name "real200-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add benchmarks/latest.json benchmarks/history.jsonl site/index.html
-          git diff --cached --quiet || git commit -m "chore(benchmark): update daily truth index"
+          git add benchmarks/latest.json benchmarks/history.jsonl benchmarks/daily_digest.md site/index.html
+          git diff --cached --quiet || git commit -m "chore(benchmark): update daily truth index & digest"
           git push

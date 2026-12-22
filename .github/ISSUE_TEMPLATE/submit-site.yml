@@ -1,0 +1,35 @@
+name: Submit Site to Truth Index
+description: Request adding an open-source project, dev tool, or indie web product to the daily real200 Public Truth Index.
+title: "[Index] Add <Project Name>"
+labels: ["benchmark-submission"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Project / Site Name
+      placeholder: e.g., Plausible
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Public HTTPS URL
+      placeholder: https://yoursite.com/
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - AI Labs & Docs
+        - Open-Source Frameworks
+        - Cloud & Dev Infra
+        - Indie & Creator Tools
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Optional notes
+      placeholder: Anything interesting about your stack, docs, or llms.txt setup?

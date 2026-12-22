@@ -243,11 +243,18 @@ class TestReal200(unittest.TestCase):
 
             targets_p = tdp / "targets.json"
             targets_p.write_text(
-                json.dumps([{"name": "Clean", "url": self.base + "/", "category": "Demo"}]),
+                json.dumps([
+                    {"name": "Clean", "url": self.base + "/", "category": "Open-Source Frameworks"},
+                    {"name": "Ghost", "url": self.base + "/ghost-spa", "category": "Indie & Creator Tools"},
+                ]),
                 encoding="utf-8",
             )
             bm = run_benchmark(targets_p, tdp / "bm", tdp / "site")
-            self.assertEqual(bm["count"], 1)
+            self.assertEqual(bm["count"], 2)
+            self.assertEqual(bm["summary"]["ghost_leak_sites"], 1)
+            self.assertEqual(len(bm["categories"]), 2)
+            self.assertTrue((tdp / "bm" / "daily_digest.md").exists())
+            self.assertIn("Active Ghost-200 P0 Alerts", (tdp / "bm" / "daily_digest.md").read_text(encoding="utf-8"))
             self.assertTrue((tdp / "site" / "index.html").exists())
             self.assertIn("real200 Live Truth Index", (tdp / "site" / "index.html").read_text(encoding="utf-8"))
 
