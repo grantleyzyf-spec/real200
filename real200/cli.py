@@ -11,6 +11,7 @@ from . import __version__
 from .benchmark import run_benchmark
 from .card_svg import render_badge_svg, render_receipt_card_svg
 from .checker import DEFAULT_UA, audit_sitemap, audit_url
+from .mcp_server import main as mcp_main
 
 
 def _print_report(rep: dict) -> None:
@@ -70,9 +71,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_bm.add_argument("--site-dir", default="site", help="Output directory for static index.html")
     p_bm.add_argument("--timeout", type=float, default=12.0)
 
+    sub.add_parser("mcp", help="Run zero-dependency stdio JSON-RPC 2.0 MCP server for AI coding agents")
+
     # Allow shorthand: `real200 https://example.com ...`
     raw_args = list(sys.argv[1:] if argv is None else argv)
-    if raw_args and raw_args[0] not in ("check", "benchmark", "-h", "--help", "--version"):
+    if raw_args and raw_args[0] not in ("check", "benchmark", "mcp", "-h", "--help", "--version"):
         raw_args = ["check"] + raw_args
 
     args = parser.parse_args(raw_args)
@@ -142,6 +145,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         payload = run_benchmark(Path(args.targets), Path(args.out_dir), Path(args.site_dir), timeout=args.timeout)
         print(f"Benchmark complete: {payload['count']} sites audited, {len(payload['diffs'])} score diff(s) -> {args.site_dir}/index.html")
         return 0
+
+    if args.cmd == "mcp":
+        return mcp_main()
 
     return 2
 

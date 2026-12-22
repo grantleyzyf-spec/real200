@@ -20,7 +20,7 @@ from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_UA = (
-    "Mozilla/5.0 (compatible; real200/0.4; +https://github.com/grantleyzyf-spec/real200)"
+    "Mozilla/5.0 (compatible; real200/0.5; +https://github.com/grantleyzyf-spec/real200)"
 )
 
 AI_CRAWLERS = [
@@ -926,7 +926,7 @@ def audit_url(
 
     return {
         "tool": "real200",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "input_url": url,
         "final_url": final_url,
@@ -1096,7 +1096,7 @@ def audit_sitemap(
 
     return {
         "tool": "real200",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "mode": "sitemap",
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sitemap_url": sitemap_url,

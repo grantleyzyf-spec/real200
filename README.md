@@ -92,11 +92,30 @@ Embed a cached (6-hour TTL) live grade badge in any repository README — clicki
 
 ---
 
-## Daily Public Truth Index (Community Benchmark)
+## MCP Server & Agent Skill (Claude Code / Codex / Cursor)
 
-`real200` ships with an automated public benchmark runner (`real200 benchmark`) that audits sites in [`benchmarks/targets.json`](benchmarks/targets.json), logs daily score diffs in `benchmarks/history.jsonl`, and compiles a static searchable leaderboard in `site/index.html`.
+Run `real200` directly as a zero-dependency stdio MCP server so your AI coding agent verifies every deploy before marking a task done:
 
-Want your open-source site or indie product tracked on the public index? Open a Pull Request adding one line to `benchmarks/targets.json`.
+```json
+{
+  "mcpServers": {
+    "real200": {
+      "command": "python3",
+      "args": ["-m", "real200", "mcp"]
+    }
+  }
+}
+```
+
+Tools exposed: `real200_audit_url`, `real200_audit_sitemap`, and `real200_check_batch` (parallel post-deploy verification up to 10 URLs). See [`SKILL.md`](SKILL.md) for the agent skill instructions.
+
+---
+
+## Daily Public Truth Index (50-Site Community Benchmark)
+
+`real200` ships with an automated 50-site public benchmark runner (`real200 benchmark`) across AI labs/docs, open-source frameworks, cloud infra, and indie tools. Every day at `01:17 UTC`, GitHub Actions audits [`benchmarks/targets.json`](benchmarks/targets.json), writes score diffs to [`benchmarks/daily_digest.md`](benchmarks/daily_digest.md), appends `benchmarks/history.jsonl`, and rebuilds `site/index.html`.
+
+Want your open-source site or indie product tracked on the public index? Open a 1-line Pull Request to `benchmarks/targets.json` (see [`CONTRIBUTING.md`](CONTRIBUTING.md)) or use the **Submit Site to Truth Index** issue template.
 
 ---
 

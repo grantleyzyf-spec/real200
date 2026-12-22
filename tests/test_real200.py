@@ -24,6 +24,7 @@ from real200.checker import (
     validate_public_url,
 )
 from real200.cli import main as cli_main
+from real200.mcp_server import handle_rpc
 
 
 class _MockSiteHandler(http.server.BaseHTTPRequestHandler):
@@ -328,6 +329,37 @@ class TestReal200(unittest.TestCase):
 
         rc_bad = cli_main(["check", self.base + "/sitemap-bad.xml", "--sitemap", "--sample", "5"])
         self.assertEqual(rc_bad, 1)
+
+    def test_mcp_server_initialize_list_and_call(self):
+        r_init = handle_rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertEqual(r_init["result"]["serverInfo"]["name"], "real200")
+        self.assertIsNone(handle_rpc({"jsonrpc": "2.0", "method": "notifications/initialized"}))
+
+        r_list = handle_rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
+        names = {t["name"] for t in r_list["result"]["tools"]}
+        self.assertEqual(names, {"real200_audit_url", "real200_audit_sitemap", "real200_check_batch"})
+
+        r_call = handle_rpc({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "real200_audit_url", "arguments": {"url": self.base + "/", "public_only": False, "include_svg": True}},
+        })
+        self.assertFalse(r_call["result"]["isError"])
+        data = json.loads(r_call["result"]["content"][0]["text"])
+        self.assertEqual(data["grade"], "A+")
+        self.assertIn("<svg", data["card_svg"])
+
+        r_batch = handle_rpc({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "real200_check_batch", "arguments": {"urls": [self.base + "/", self.base + "/ghost-spa"], "public_only": False}},
+        })
+        bdata = json.loads(r_batch["result"]["content"][0]["text"])
+        self.assertEqual(bdata["count"], 2)
+        self.assertFalse(bdata["passed"])
+        self.assertGreaterEqual(bdata["total_p0"], 1)
 
 
 if __name__ == "__main__":
