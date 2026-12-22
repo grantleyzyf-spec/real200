@@ -1,6 +1,7 @@
 # real200
 
 [![PyPI version](https://img.shields.io/pypi/v/real200.svg)](https://pypi.org/project/real200/)
+[![GitHub Marketplace](https://img.shields.io/badge/GitHub%20Marketplace-real200-10B981?logo=github)](https://github.com/marketplace/actions/real200-beyond-http-200-audit)
 [![CI](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml)
 [![Daily Benchmark](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](https://github.com/grantleyzyf-spec/real200/blob/main/LICENSE)
@@ -39,7 +40,7 @@ python3 -m real200 https://example.com --fail-under 85
 ### Sample Terminal Output
 
 ```text
-real200 v0.5.2  |  https://example.com/
+real200 v0.5.3  |  https://example.com/
 ====================================================================
 Grade: A+ (100/100)  |  HTTP 200  |  Ghost-200 leaks: 0  |  TTFB: 142ms
 Words: 640  |  Bytes: 24810  |  Redirects: 0  |  Schemas: 2  |  Downloads checked: 1
@@ -73,7 +74,7 @@ Exit codes are built for CI pipelines:
 
 ```yaml
 - name: Verify live site beyond HTTP 200
-  uses: grantleyzyf-spec/real200@v0.5.2
+  uses: grantleyzyf-spec/real200@v0.5.3
   with:
     url: https://yoursite.com
     sitemap: "true"
@@ -123,3 +124,5 @@ Want your open-source site or indie product tracked on the public index? Open a 
 ## License
 
 MIT — see [LICENSE](https://github.com/grantleyzyf-spec/real200/blob/main/LICENSE).
+
+<!-- mcp-name: io.github.grantleyzyf-spec/real200 -->

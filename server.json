@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.grantleyzyf-spec/real200",
+  "title": "real200",
+  "description": "Zero-dependency Python MCP server catching silent HTTP 200 leaks, 0-byte downloads & bot blocks.",
+  "websiteUrl": "https://makeplum.com/real200/",
+  "repository": {
+    "url": "https://github.com/grantleyzyf-spec/real200",
+    "source": "github"
+  },
+  "version": "0.5.3",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "real200",
+      "version": "0.5.3",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

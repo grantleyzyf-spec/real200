@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "real200"
-version = "0.5.2"
+version = "0.5.3"
 description = "HTTP 200 never proves your site works. Zero-dependency CLI that catches ghost downloads, soft-404 shells, redirect/param traps, empty JSON-LD schemas, and AI crawler blocks — with shareable SVG receipt cards and README badges."
 readme = "README.md"
 license = {text = "MIT"}
