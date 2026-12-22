@@ -1,0 +1,47 @@
+name: Report Bug or False Positive
+description: Report a false positive finding, parser edge case, or CLI/MCP bug in real200.
+title: "[Bug/FP]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: real200 Version
+      description: Output of `real200 --version`
+      placeholder: "0.5.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution Mode
+      options:
+        - CLI (single URL)
+        - CLI (--sitemap)
+        - GitHub Action
+        - MCP Server (real200-mcp)
+        - Hosted Web Checker (makeplum.com/real200/)
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Target URL (if public)
+      placeholder: "https://example.com/"
+    validations:
+      required: false
+  - type: textarea
+    id: output
+    attributes:
+      label: Finding Code & JSON / CLI Output
+      description: Paste the relevant output of `real200 check <url> --json` or finding code (e.g. SOFT_404_AS_200, EMPTY_SHELL_SCHEMA).
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: Why do you consider this a bug or false positive, and what should real200 report instead?
+    validations:
+      required: true
