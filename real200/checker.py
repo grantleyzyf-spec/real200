@@ -19,6 +19,8 @@ from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import __version__
+
 DEFAULT_UA = (
     "Mozilla/5.0 (compatible; real200/0.5; +https://github.com/grantleyzyf-spec/real200)"
 )
@@ -926,7 +928,7 @@ def audit_url(
 
     return {
         "tool": "real200",
-        "version": "0.5.0",
+        "version": __version__,
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "input_url": url,
         "final_url": final_url,
@@ -1096,7 +1098,7 @@ def audit_sitemap(
 
     return {
         "tool": "real200",
-        "version": "0.5.0",
+        "version": __version__,
         "mode": "sitemap",
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sitemap_url": sitemap_url,

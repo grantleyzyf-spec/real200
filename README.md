@@ -1,13 +1,14 @@
 # real200
 
+[![PyPI version](https://img.shields.io/pypi/v/real200.svg)](https://pypi.org/project/real200/)
 [![CI](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/ci.yml)
 [![Daily Benchmark](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml/badge.svg)](https://github.com/grantleyzyf-spec/real200/actions/workflows/daily-benchmark.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
-[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-38BDF8.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](https://github.com/grantleyzyf-spec/real200/blob/main/LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-38BDF8.svg)](https://github.com/grantleyzyf-spec/real200/blob/main/pyproject.toml)
 
 **HTTP 200 never proves your site works.**
 
-![real200 live audit comparison: FastAPI A+ 100 vs Ghostty D 51](examples/real200_hero_demo.png)
+![real200 live audit comparison: FastAPI A+ 100 vs Ghostty D 51](https://raw.githubusercontent.com/grantleyzyf-spec/real200/main/examples/real200_hero_demo.png)
 
 `real200` is a zero-dependency Python CLI that checks what uptime pings miss: ghost downloads returning 0 bytes or HTML login walls, empty SPA shells, soft-404s disguised as `200 OK`, duplicate `/en` routes, `?lang=` crawl-budget traps, empty-shell JSON-LD schemas, and blocked AI crawlers (`GPTBot`, `OAI-SearchBot`, `PerplexityBot`, `ClaudeBot`).
 
@@ -20,25 +21,25 @@ Every run outputs a deterministic scorecard (`A+` to `F`), a shareable `1200x630
 > Prefer a browser? Try the free hosted checker & live benchmark index at **[makeplum.com/real200](https://makeplum.com/real200/)** (zero signup).
 
 ```bash
-git clone https://github.com/grantleyzyf-spec/real200.git
-cd real200
-python3 -m real200 https://example.com --card card.svg --badge badge.svg
+pip install real200
+real200 https://example.com --card card.svg --badge badge.svg
 
 # Multi-page sitemap sampling (homepage + sampled inner/docs pages)
-python3 -m real200 check https://example.com --sitemap --sample 10 --fail-under 85
+real200 check https://example.com --sitemap --sample 10 --fail-under 85
 ```
 
-Or install locally in editable mode:
+Or run directly from source without installing:
 
 ```bash
-pip install -e .
-real200 check https://example.com --fail-under 85
+git clone https://github.com/grantleyzyf-spec/real200.git
+cd real200
+python3 -m real200 https://example.com --fail-under 85
 ```
 
 ### Sample Terminal Output
 
 ```text
-real200 v0.1.0  |  https://example.com/
+real200 v0.5.1  |  https://example.com/
 ====================================================================
 Grade: A+ (100/100)  |  HTTP 200  |  Ghost-200 leaks: 0  |  TTFB: 142ms
 Words: 640  |  Bytes: 24810  |  Redirects: 0  |  Schemas: 2  |  Downloads checked: 1
@@ -72,7 +73,7 @@ Exit codes are built for CI pipelines:
 
 ```yaml
 - name: Verify live site beyond HTTP 200
-  uses: grantleyzyf-spec/real200@v0.5.0
+  uses: grantleyzyf-spec/real200@v0.5.1
   with:
     url: https://yoursite.com
     sitemap: "true"
@@ -107,18 +108,18 @@ Run `real200` directly as a zero-dependency stdio MCP server so your AI coding a
 }
 ```
 
-Tools exposed: `real200_audit_url`, `real200_audit_sitemap`, and `real200_check_batch` (parallel post-deploy verification up to 10 URLs). See [`SKILL.md`](SKILL.md) for the agent skill instructions.
+Tools exposed: `real200_audit_url`, `real200_audit_sitemap`, and `real200_check_batch` (parallel post-deploy verification up to 10 URLs). See [`SKILL.md`](https://github.com/grantleyzyf-spec/real200/blob/main/SKILL.md) for the agent skill instructions.
 
 ---
 
 ## Daily Public Truth Index (50-Site Community Benchmark)
 
-`real200` ships with an automated 50-site public benchmark runner (`real200 benchmark`) across AI labs/docs, open-source frameworks, cloud infra, and indie tools. Every day at `01:17 UTC`, GitHub Actions audits [`benchmarks/targets.json`](benchmarks/targets.json), writes score diffs to [`benchmarks/daily_digest.md`](benchmarks/daily_digest.md), appends `benchmarks/history.jsonl`, and rebuilds `site/index.html`.
+`real200` ships with an automated 50-site public benchmark runner (`real200 benchmark`) across AI labs/docs, open-source frameworks, cloud infra, and indie tools. Every day at `01:17 UTC`, GitHub Actions audits [`benchmarks/targets.json`](https://github.com/grantleyzyf-spec/real200/blob/main/benchmarks/targets.json), writes score diffs to [`benchmarks/daily_digest.md`](https://github.com/grantleyzyf-spec/real200/blob/main/benchmarks/daily_digest.md), appends `benchmarks/history.jsonl`, and rebuilds `site/index.html`.
 
-Want your open-source site or indie product tracked on the public index? Open a 1-line Pull Request to `benchmarks/targets.json` (see [`CONTRIBUTING.md`](CONTRIBUTING.md)) or use the **Submit Site to Truth Index** issue template.
+Want your open-source site or indie product tracked on the public index? Open a 1-line Pull Request to `benchmarks/targets.json` (see [`CONTRIBUTING.md`](https://github.com/grantleyzyf-spec/real200/blob/main/CONTRIBUTING.md)) or use the **Submit Site to Truth Index** issue template.
 
 ---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/grantleyzyf-spec/real200/blob/main/LICENSE).

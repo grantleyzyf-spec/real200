@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "real200"
-version = "0.5.0"
+version = "0.5.1"
 description = "HTTP 200 never proves your site works. Zero-dependency CLI that catches ghost downloads, soft-404 shells, redirect/param traps, empty JSON-LD schemas, and AI crawler blocks — with shareable SVG receipt cards and README badges."
 readme = "README.md"
 license = {text = "MIT"}
+authors = [
+    {name = "MakePlum", email = "support@makeplum.com"},
+]
 requires-python = ">=3.9"
-keywords = ["http", "monitoring", "seo", "geo", "llms-txt", "cli", "audit", "uptime", "ci"]
+keywords = ["http", "monitoring", "seo", "geo", "llms-txt", "cli", "audit", "uptime", "ci", "mcp"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -20,9 +23,17 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP",
     "Topic :: Software Development :: Testing",
 ]
+
+[project.urls]
+Homepage = "https://makeplum.com/real200/"
+Repository = "https://github.com/grantleyzyf-spec/real200"
+Documentation = "https://github.com/grantleyzyf-spec/real200#readme"
+Issues = "https://github.com/grantleyzyf-spec/real200/issues"
+"Live Benchmark" = "https://makeplum.com/real200/#benchmark"
 
 [project.scripts]
 real200 = "real200.cli:main"
