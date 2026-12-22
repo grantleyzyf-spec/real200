@@ -72,7 +72,7 @@ Exit codes are built for CI pipelines:
 
 ```yaml
 - name: Verify live site beyond HTTP 200
-  uses: grantleyzyf-spec/real200@v0.3.0
+  uses: grantleyzyf-spec/real200@v0.5.0
   with:
     url: https://yoursite.com
     sitemap: "true"
