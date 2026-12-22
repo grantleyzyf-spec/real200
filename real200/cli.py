@@ -60,6 +60,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_chk.add_argument("--no-downloads", action="store_true", help="Skip download artifact probes")
     p_chk.add_argument("--no-en-check", action="store_true", help="Skip duplicate /en root check")
     p_chk.add_argument("--insecure", action="store_true", help="Skip TLS certificate verification")
+    p_chk.add_argument("--public-only", action="store_true", help="Enforce per-hop SSRF & pinned-IP public-only network guard")
 
     p_bm = sub.add_parser("benchmark", help="Run public benchmark targets and build static leaderboard")
     p_bm.add_argument("--targets", default="benchmarks/targets.json", help="Path to targets JSON")
@@ -85,6 +86,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             check_downloads=not args.no_downloads,
             check_en_duplicate=not args.no_en_check,
             insecure=args.insecure,
+            public_only=args.public_only,
         )
         if args.card:
             Path(args.card).parent.mkdir(parents=True, exist_ok=True)

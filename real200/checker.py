@@ -4,6 +4,7 @@ from __future__ import annotations
 import concurrent.futures
 import datetime as _dt
 import html
+import http.client
 import ipaddress
 import json
 import re
@@ -18,7 +19,7 @@ from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_UA = (
-    "Mozilla/5.0 (compatible; real200/0.1; +https://github.com/grantleyzyf-spec/real200)"
+    "Mozilla/5.0 (compatible; real200/0.2; +https://github.com/grantleyzyf-spec/real200)"
 )
 
 AI_CRAWLERS = [
@@ -193,7 +194,61 @@ def _ssl_context(insecure: bool = False) -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
-def _http_fetch(
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """HTTPConnection pinned to a pre-validated IP to prevent DNS rebinding TOCTOU."""
+
+    def __init__(self, host, port=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, pinned_ip=None):
+        super().__init__(host, port=port, timeout=timeout, source_address=source_address)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        target = self.host if self._tunnel_host else (self._pinned_ip or self.host)
+        self.sock = self._create_connection((target, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self._tunnel()
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection pinned to a pre-validated IP while preserving original Host & TLS SNI."""
+
+    def __init__(self, host, port=None, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None, context=None, pinned_ip=None):
+        super().__init__(host, port=port, timeout=timeout, source_address=source_address, context=context)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        target = self.host if self._tunnel_host else (self._pinned_ip or self.host)
+        raw_sock = self._create_connection((target, self.port), self.timeout, self.source_address)
+        if self._tunnel_host:
+            self.sock = raw_sock
+            self._tunnel()
+            server_hostname = self._tunnel_host
+        else:
+            server_hostname = self.host
+        self.sock = self._context.wrap_socket(raw_sock, server_hostname=server_hostname)
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, pinned_ip: str):
+        super().__init__()
+        self._pinned_ip = pinned_ip
+
+    def http_open(self, req):
+        return self.do_open(lambda host, **kw: _PinnedHTTPConnection(host, pinned_ip=self._pinned_ip, **kw), req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, pinned_ip: str, context: ssl.SSLContext):
+        super().__init__(context=context)
+        self._pinned_ip = pinned_ip
+
+    def https_open(self, req):
+        return self.do_open(
+            lambda host, **kw: _PinnedHTTPSConnection(host, context=self._context, pinned_ip=self._pinned_ip, **kw),
+            req,
+        )
+
+
+def _http_fetch_once(
     url: str,
     method: str = "GET",
     timeout: float = 12.0,
@@ -202,12 +257,19 @@ def _http_fetch(
     extra_headers: Optional[Dict[str, str]] = None,
     max_bytes: int = 1_500_000,
     insecure: bool = False,
+    pinned_ip: Optional[str] = None,
 ) -> Dict[str, Any]:
     headers = {"User-Agent": ua, "Accept": "*/*"}
     if extra_headers:
         headers.update(extra_headers)
     req = urllib.request.Request(url, headers=headers, method=method)
-    handlers: List[Any] = [urllib.request.HTTPSHandler(context=_ssl_context(insecure))]
+    ctx = _ssl_context(insecure)
+    handlers: List[Any] = []
+    if pinned_ip:
+        handlers.append(_PinnedHTTPHandler(pinned_ip))
+        handlers.append(_PinnedHTTPSHandler(pinned_ip, context=ctx))
+    else:
+        handlers.append(urllib.request.HTTPSHandler(context=ctx))
     if not follow_redirects:
         handlers.append(_NoRedirectHandler())
     opener = urllib.request.build_opener(*handlers)
@@ -227,6 +289,7 @@ def _http_fetch(
                 "body": body,
                 "elapsed_ms": elapsed_ms,
                 "error": "",
+                "ssrf_blocked": False,
             }
     except urllib.error.HTTPError as e:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -244,6 +307,7 @@ def _http_fetch(
             "body": body,
             "elapsed_ms": elapsed_ms,
             "error": str(e),
+            "ssrf_blocked": False,
         }
     except Exception as e:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -255,22 +319,118 @@ def _http_fetch(
             "body": b"",
             "elapsed_ms": elapsed_ms,
             "error": str(e),
+            "ssrf_blocked": False,
         }
 
 
+def _http_fetch(
+    url: str,
+    method: str = "GET",
+    timeout: float = 12.0,
+    ua: str = DEFAULT_UA,
+    follow_redirects: bool = True,
+    extra_headers: Optional[Dict[str, str]] = None,
+    max_bytes: int = 1_500_000,
+    insecure: bool = False,
+    public_only: bool = False,
+    max_redirects: int = 4,
+) -> Dict[str, Any]:
+    if not public_only:
+        return _http_fetch_once(
+            url,
+            method=method,
+            timeout=timeout,
+            ua=ua,
+            follow_redirects=follow_redirects,
+            extra_headers=extra_headers,
+            max_bytes=max_bytes,
+            insecure=insecure,
+        )
+
+    cur = url
+    seen = set()
+    hops = max_redirects if follow_redirects else 0
+    for _ in range(hops + 1):
+        if cur in seen:
+            return {
+                "ok": False,
+                "status": 0,
+                "final_url": cur,
+                "headers": {},
+                "body": b"",
+                "elapsed_ms": 0,
+                "error": "Redirect loop during safe fetch",
+                "ssrf_blocked": False,
+            }
+        seen.add(cur)
+        ok_pub, norm_url, ip_or_err = resolve_and_validate_public_url(cur)
+        if not ok_pub:
+            return {
+                "ok": False,
+                "status": 0,
+                "final_url": cur,
+                "headers": {},
+                "body": b"",
+                "elapsed_ms": 0,
+                "error": f"SSRF_BLOCKED: {ip_or_err}",
+                "ssrf_blocked": True,
+            }
+        res = _http_fetch_once(
+            norm_url,
+            method=method,
+            timeout=timeout,
+            ua=ua,
+            follow_redirects=False,
+            extra_headers=extra_headers,
+            max_bytes=max_bytes,
+            insecure=insecure,
+            pinned_ip=ip_or_err,
+        )
+        loc = res["headers"].get("location", "")
+        if follow_redirects and res["status"] in (301, 302, 303, 307, 308) and loc:
+            cur = urllib.parse.urljoin(norm_url, loc)
+            continue
+        return res
+    return {
+        "ok": False,
+        "status": 0,
+        "final_url": cur,
+        "headers": {},
+        "body": b"",
+        "elapsed_ms": 0,
+        "error": "Too many redirects",
+        "ssrf_blocked": False,
+    }
+
+
 def _trace_redirects(
-    url: str, timeout: float = 10.0, ua: str = DEFAULT_UA, max_hops: int = 8, insecure: bool = False
-) -> Tuple[List[Dict[str, Any]], bool]:
+    url: str,
+    timeout: float = 10.0,
+    ua: str = DEFAULT_UA,
+    max_hops: int = 8,
+    insecure: bool = False,
+    public_only: bool = False,
+) -> Tuple[List[Dict[str, Any]], bool, Optional[str]]:
     chain: List[Dict[str, Any]] = []
     seen = set()
     cur = url
     loop = False
+    ssrf_err: Optional[str] = None
     for _ in range(max_hops):
         if cur in seen:
             loop = True
             break
         seen.add(cur)
-        res = _http_fetch(cur, method="GET", timeout=timeout, ua=ua, follow_redirects=False, max_bytes=1_500_000, insecure=insecure)
+        res = _http_fetch(
+            cur,
+            method="GET",
+            timeout=timeout,
+            ua=ua,
+            follow_redirects=False,
+            max_bytes=1_500_000,
+            insecure=insecure,
+            public_only=public_only,
+        )
         loc = res["headers"].get("location", "")
         hop = {
             "url": cur,
@@ -280,13 +440,17 @@ def _trace_redirects(
             "headers": res["headers"],
             "body": res["body"] if res["status"] not in (301, 302, 303, 307, 308) else b"",
             "error": res["error"],
+            "ssrf_blocked": bool(res.get("ssrf_blocked")),
         }
         chain.append(hop)
+        if res.get("ssrf_blocked"):
+            ssrf_err = res["error"]
+            break
         if res["status"] in (301, 302, 303, 307, 308) and loc:
             cur = urllib.parse.urljoin(cur, loc)
         else:
             break
-    return chain, loop
+    return chain, loop, ssrf_err
 
 
 def _parse_robots_for_bots(robots_text: str, bots: List[str]) -> Dict[str, str]:
@@ -342,35 +506,36 @@ _CONTAINER_KEYS = {
 }
 
 
-def validate_public_url(url: str) -> Tuple[bool, str]:
-    """Validate that a URL targets a public http/https host (SSRF protection for hosted web runners)."""
+def resolve_and_validate_public_url(url: str) -> Tuple[bool, str, str]:
+    """Validate URL targets a public http/https host and return (ok, normalized_url, pinned_ip_or_err)."""
     raw = (url or "").strip()
     if not raw or len(raw) > 2048:
-        return False, "URL is empty or too long"
+        return False, "", "URL is empty or too long"
     if not re.match(r"^https?://", raw, re.I):
         raw = "https://" + raw
     p = urllib.parse.urlparse(raw)
     if p.scheme.lower() not in ("http", "https"):
-        return False, "Only http and https schemes are allowed"
+        return False, "", "Only http and https schemes are allowed"
     if p.username or p.password:
-        return False, "Credentials in URL are not allowed"
+        return False, "", "Credentials in URL are not allowed"
     host = (p.hostname or "").strip().lower()
     if not host or host in ("localhost", "localhost.localdomain") or host.endswith((".local", ".internal")):
-        return False, "Private or local hostnames are blocked"
+        return False, "", "Private or local hostnames are blocked"
     if p.port not in (None, 80, 443):
-        return False, "Only standard ports 80 and 443 are allowed"
+        return False, "", "Only standard ports 80 and 443 are allowed"
     try:
         infos = socket.getaddrinfo(host, p.port or (443 if p.scheme.lower() == "https" else 80), type=socket.SOCK_STREAM)
     except Exception as e:
-        return False, f"DNS resolution failed: {e}"
+        return False, "", f"DNS resolution failed: {e}"
     if not infos:
-        return False, "Host resolved to no IP addresses"
+        return False, "", "Host resolved to no IP addresses"
+    first_safe_ip = ""
     for info in infos:
         ip_str = info[4][0].split("%", 1)[0]
         try:
             ip = ipaddress.ip_address(ip_str)
         except ValueError:
-            return False, f"Invalid resolved IP: {ip_str}"
+            return False, "", f"Invalid resolved IP: {ip_str}"
         if (
             ip.is_private
             or ip.is_loopback
@@ -379,8 +544,16 @@ def validate_public_url(url: str) -> Tuple[bool, str]:
             or ip.is_reserved
             or ip.is_unspecified
         ):
-            return False, f"Blocked non-public IP address ({ip_str})"
-    return True, raw
+            return False, "", f"Blocked non-public IP address ({ip_str})"
+        if not first_safe_ip:
+            first_safe_ip = ip_str
+    return True, raw, first_safe_ip
+
+
+def validate_public_url(url: str) -> Tuple[bool, str]:
+    """Validate that a URL targets a public http/https host (SSRF protection for hosted web runners)."""
+    ok, norm_url, ip_or_err = resolve_and_validate_public_url(url)
+    return (True, norm_url) if ok else (False, ip_or_err)
 
 
 def _audit_json_ld(raw_blocks: List[str]) -> Tuple[int, List[Finding]]:
@@ -435,8 +608,17 @@ def _audit_json_ld(raw_blocks: List[str]) -> Tuple[int, List[Finding]]:
     return valid_nodes, findings
 
 
-def _probe_download(url: str, timeout: float, ua: str, insecure: bool) -> Dict[str, Any]:
-    res = _http_fetch(url, method="HEAD", timeout=timeout, ua=ua, follow_redirects=True, insecure=insecure)
+def _probe_download(url: str, timeout: float, ua: str, insecure: bool, public_only: bool = False) -> Dict[str, Any]:
+    res = _http_fetch(url, method="HEAD", timeout=timeout, ua=ua, follow_redirects=True, insecure=insecure, public_only=public_only)
+    if res.get("ssrf_blocked"):
+        return {
+            "url": url,
+            "status": 0,
+            "bytes": 0,
+            "content_type": "",
+            "error": res["error"],
+            "ssrf_blocked": True,
+        }
     cl = res["headers"].get("content-length", "")
     ct = res["headers"].get("content-type", "").lower()
     size = int(cl) if cl.isdigit() else -1
@@ -450,8 +632,18 @@ def _probe_download(url: str, timeout: float, ua: str, insecure: bool) -> Dict[s
             extra_headers={"Range": "bytes=0-1023"},
             max_bytes=2048,
             insecure=insecure,
+            public_only=public_only,
         )
         res = rget
+        if res.get("ssrf_blocked"):
+            return {
+                "url": url,
+                "status": 0,
+                "bytes": 0,
+                "content_type": "",
+                "error": res["error"],
+                "ssrf_blocked": True,
+            }
         ct = rget["headers"].get("content-type", "").lower()
         cr = rget["headers"].get("content-range", "")
         if "/" in cr and cr.split("/")[-1].isdigit():
@@ -465,6 +657,7 @@ def _probe_download(url: str, timeout: float, ua: str, insecure: bool) -> Dict[s
         "bytes": size,
         "content_type": ct,
         "error": res["error"],
+        "ssrf_blocked": False,
     }
 
 
@@ -475,13 +668,14 @@ def audit_url(
     check_downloads: bool = True,
     check_en_duplicate: bool = True,
     insecure: bool = False,
+    public_only: bool = False,
 ) -> Dict[str, Any]:
     """Run all 7 Beyond-HTTP-200 truth checks against a live URL."""
     if not re.match(r"^https?://", url, re.I):
         url = "https://" + url
 
     findings: List[Finding] = []
-    chain, loop = _trace_redirects(url, timeout=timeout, ua=ua, insecure=insecure)
+    chain, loop, ssrf_err = _trace_redirects(url, timeout=timeout, ua=ua, insecure=insecure, public_only=public_only)
     final_hop = chain[-1] if chain else {"url": url, "status": 0, "headers": {}, "body": b"", "elapsed_ms": 0, "error": "empty chain"}
     final_url = final_hop["url"]
     status = final_hop["status"]
@@ -492,6 +686,8 @@ def audit_url(
     origin = f"{parsed_final.scheme}://{parsed_final.netloc}"
 
     # 1. Redirect & transport checks
+    if ssrf_err:
+        findings.append(Finding("P0", "redirects", "REDIRECT_SSRF_BLOCKED", "Redirect target blocked by SSRF public-only guard", ssrf_err))
     if loop:
         findings.append(Finding("P0", "redirects", "REDIRECT_LOOP", "Infinite redirect loop detected", f"hops={len(chain)}"))
     elif len(chain) > 2:
@@ -499,7 +695,7 @@ def audit_url(
             Finding("P1", "redirects", "REDIRECT_CHAIN", f"Multi-hop redirect chain ({len(chain)-1} hops)", " -> ".join(h["url"] for h in chain[:4]))
         )
 
-    if status != 200:
+    if status != 200 and not ssrf_err:
         findings.append(
             Finding("P0", "content", "NON_200_STATUS", f"Final status is HTTP {status} (expected 200)", final_hop.get("error", ""))
         )
@@ -534,7 +730,11 @@ def audit_url(
                 Finding("P1", "content", "THIN_CONTENT_200", f"Very thin visible content ({word_count} units)", final_url)
             )
 
-        sample_text = (title + " " + visible_text[:2500])
+        # v0.2 anti-false-positive soft-404 check:
+        # Short pages (<300 words) scan title + H1 + visible prose; long pages (>=300 words)
+        # scan title + H1 only so docs/articles quoting "Page Not Found" or "Lorem ipsum" never false-alarm.
+        headings_text = title + " " + " ".join(parser.h1s)
+        sample_text = headings_text if word_count >= 300 else (headings_text + " " + visible_text[:2500])
         for pat in SOFT_404_PATTERNS:
             m = pat.search(sample_text)
             if m:
@@ -572,9 +772,13 @@ def audit_url(
         cand_urls = cand_urls[:6]
         if cand_urls:
             with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-                download_probes = list(ex.map(lambda u: _probe_download(u, timeout, ua, insecure), cand_urls))
+                download_probes = list(ex.map(lambda u: _probe_download(u, timeout, ua, insecure, public_only=public_only), cand_urls))
             for dp in download_probes:
-                if dp["status"] not in (200, 206):
+                if dp.get("ssrf_blocked"):
+                    findings.append(
+                        Finding("P0", "downloads", "DOWNLOAD_SSRF_BLOCKED", "Download link target blocked by SSRF public-only guard", dp["url"])
+                    )
+                elif dp["status"] not in (200, 206):
                     findings.append(
                         Finding("P0", "downloads", "BROKEN_DOWNLOAD_LINK", f"Download link returned HTTP {dp['status']}", dp["url"])
                     )
@@ -619,7 +823,7 @@ def audit_url(
 
     en_dup_status = None
     if check_en_duplicate and status == 200 and parsed_final.path in ("", "/"):
-        en_probe = _http_fetch(origin + "/en", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=False, max_bytes=200_000, insecure=insecure)
+        en_probe = _http_fetch(origin + "/en", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=False, max_bytes=200_000, insecure=insecure, public_only=public_only)
         en_dup_status = en_probe["status"]
         if en_probe["status"] == 200 and en_probe["body"]:
             en_len = len(en_probe["body"])
@@ -660,7 +864,7 @@ def audit_url(
         schema_nodes = 0
 
     # 6. AI crawler & llms.txt checks
-    robots_res = _http_fetch(origin + "/robots.txt", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=True, max_bytes=120_000, insecure=insecure)
+    robots_res = _http_fetch(origin + "/robots.txt", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=True, max_bytes=120_000, insecure=insecure, public_only=public_only) if not ssrf_err else {"status": 0, "body": b""}
     bot_access: Dict[str, str] = {b: "allowed" for b in AI_CRAWLERS}
     robots_status = robots_res["status"]
     if robots_status == 200:
@@ -670,10 +874,10 @@ def audit_url(
             findings.append(Finding("P0", "ai_ready", "SEARCH_BOT_BLOCKED", f"Core search crawler blocked in robots.txt: {', '.join(blocked_bots)}", origin + "/robots.txt"))
         elif blocked_bots:
             findings.append(Finding("P2", "ai_ready", "AI_BOT_BLOCKED", f"AI crawler(s) blocked in robots.txt: {', '.join(blocked_bots)}", origin + "/robots.txt"))
-    else:
+    elif not ssrf_err:
         findings.append(Finding("P2", "ai_ready", "MISSING_ROBOTS", f"/robots.txt returned HTTP {robots_status}", origin + "/robots.txt"))
 
-    llms_res = _http_fetch(origin + "/llms.txt", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=True, max_bytes=120_000, insecure=insecure)
+    llms_res = _http_fetch(origin + "/llms.txt", method="GET", timeout=min(timeout, 6.0), ua=ua, follow_redirects=True, max_bytes=120_000, insecure=insecure, public_only=public_only) if not ssrf_err else {"status": 0, "body": b""}
     llms_status = llms_res["status"]
     llms_links = 0
     if llms_status == 200:
@@ -721,7 +925,7 @@ def audit_url(
 
     return {
         "tool": "real200",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "input_url": url,
         "final_url": final_url,

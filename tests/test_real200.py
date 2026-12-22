@@ -9,9 +9,19 @@ import threading
 import unittest
 from pathlib import Path
 
+from unittest import mock
+
 from real200.benchmark import run_benchmark
 from real200.card_svg import render_badge_svg, render_receipt_card_svg
-from real200.checker import _audit_json_ld, audit_url, validate_public_url
+from real200.checker import (
+    _PinnedHTTPConnection,
+    _audit_json_ld,
+    _probe_download,
+    _trace_redirects,
+    audit_url,
+    resolve_and_validate_public_url,
+    validate_public_url,
+)
 from real200.cli import main as cli_main
 
 
@@ -76,6 +86,34 @@ class _MockSiteHandler(http.server.BaseHTTPRequestHandler):
         elif p == "/soft404":
             filler = " ".join(["Oops page not found try returning home."] * 15)
             self._send(200, f"<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Missing</h1><p>{filler}</p></body></html>".encode())
+        elif p == "/long-docs-quoting-404":
+            filler = " ".join(["Detailed engineering guide explaining how crawlers inspect status codes and headers."] * 35)
+            page = (
+                "<!doctype html><html><head>"
+                "<title>Launch Audit Docs — How Soft Errors Work</title>"
+                "<meta name='description' content='Technical guide explaining how to audit error pages cleanly.'>"
+                "<link rel='canonical' href='http://127.0.0.1/long-docs-quoting-404'>"
+                "</head><body>"
+                "<h1>How Our Auditor Inspects Error Templates</h1>"
+                f"<p>{filler}</p>"
+                "<p>For example, a broken route may render 'Page Not Found' or 'Lorem ipsum' while returning HTTP 200.</p>"
+                "</body></html>"
+            )
+            self._send(200, page.encode())
+        elif p == "/long-real-soft404":
+            filler = " ".join(["Navigation links sidebar catalog footer items help docs support contact."] * 40)
+            page = (
+                "<!doctype html><html><head>"
+                "<title>404 - Page Not Found</title>"
+                "</head><body>"
+                "<h1>Page Not Found</h1>"
+                f"<p>{filler}</p>"
+                "</body></html>"
+            )
+            self._send(200, page.encode())
+        elif p == "/echo-host":
+            host_hdr = self.headers.get("Host", "")
+            self._send(200, f"HOST={host_hdr}".encode(), "text/plain")
         elif p == "/bad-downloads":
             filler = " ".join(["Free resource bundle with multiple archives attached below."] * 25)
             schema = json.dumps({"@context": "https://schema.org", "@type": "Product", "name": "", "sku": "", "offers": []})
@@ -191,6 +229,63 @@ class TestReal200(unittest.TestCase):
             self.assertEqual(bm["count"], 1)
             self.assertTrue((tdp / "site" / "index.html").exists())
             self.assertIn("real200 Live Truth Index", (tdp / "site" / "index.html").read_text(encoding="utf-8"))
+
+    def test_long_editorial_page_quoting_soft404_does_not_false_alarm(self):
+        rep_docs = audit_url(self.base + "/long-docs-quoting-404")
+        codes_docs = {f["code"] for f in rep_docs["findings"]}
+        self.assertGreaterEqual(rep_docs["word_count"], 300)
+        self.assertNotIn("SOFT_404_AS_200", codes_docs)
+        self.assertEqual(rep_docs["p0"], 0)
+
+        rep_bad = audit_url(self.base + "/long-real-soft404")
+        codes_bad = {f["code"] for f in rep_bad["findings"]}
+        self.assertGreaterEqual(rep_bad["word_count"], 300)
+        self.assertIn("SOFT_404_AS_200", codes_bad)
+
+    def test_public_only_blocks_direct_and_302_redirect_ssrf(self):
+        rep_direct = audit_url(self.base + "/", public_only=True)
+        self.assertIn("REDIRECT_SSRF_BLOCKED", {f["code"] for f in rep_direct["findings"]})
+
+        # Simulate hop 1 on a public domain redirecting (302) to cloud metadata 169.254.169.254
+        hop1_res = {
+            "ok": False,
+            "status": 302,
+            "final_url": "https://public.example/",
+            "headers": {"location": "http://169.254.169.254/latest/meta-data/"},
+            "body": b"",
+            "elapsed_ms": 15,
+            "error": "",
+            "ssrf_blocked": False,
+        }
+        with mock.patch("real200.checker.resolve_and_validate_public_url") as m_val, mock.patch(
+            "real200.checker._http_fetch_once", return_value=hop1_res
+        ) as m_once:
+            m_val.side_effect = [
+                (True, "https://public.example/", "93.184.216.34"),
+                (False, "", "Blocked non-public IP address (169.254.169.254)"),
+            ]
+            chain, loop, ssrf_err = _trace_redirects("https://public.example/", public_only=True)
+            self.assertFalse(loop)
+            self.assertIsNotNone(ssrf_err)
+            self.assertIn("169.254.169.254", ssrf_err)
+            self.assertEqual(len(chain), 2)
+            self.assertTrue(chain[1]["ssrf_blocked"])
+            # Crucially, _http_fetch_once was ONLY called once (never connected to 169.254.169.254!)
+            self.assertEqual(m_once.call_count, 1)
+
+        dl_res = _probe_download("http://169.254.169.254/secret.zip", 5.0, "test", False, public_only=True)
+        self.assertTrue(dl_res.get("ssrf_blocked"))
+
+    def test_pinned_ip_connection_preserves_host_header(self):
+        conn = _PinnedHTTPConnection("pinned.example", port=self.port, timeout=5.0, pinned_ip="127.0.0.1")
+        try:
+            conn.request("GET", "/echo-host")
+            resp = conn.getresponse()
+            body = resp.read().decode("utf-8")
+            self.assertEqual(resp.status, 200)
+            self.assertTrue(body.startswith("HOST=pinned.example"))
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":
