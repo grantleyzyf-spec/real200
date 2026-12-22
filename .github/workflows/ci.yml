@@ -18,3 +18,40 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  docker-mcp-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Glama-compatible MCP Docker image
+        run: docker build -t real200-mcp:ci .
+      - name: Verify non-root container & stdio MCP handshake
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+
+          whoami = subprocess.check_output(
+              ["docker", "run", "--rm", "--entrypoint", "id", "real200-mcp:ci", "-un"],
+              text=True,
+          ).strip()
+          assert whoami == "mcpuser", f"Expected non-root mcpuser, got {whoami}"
+
+          payload = (
+              json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "ci", "version": "1.0"}}}) + "\n"
+              + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}) + "\n"
+          )
+          proc = subprocess.run(
+              ["docker", "run", "--rm", "-i", "real200-mcp:ci"],
+              input=payload,
+              text=True,
+              capture_output=True,
+              check=True,
+              timeout=30,
+          )
+          lines = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+          assert len(lines) >= 2, f"Unexpected MCP output: {proc.stdout}"
+          assert lines[0]["result"]["serverInfo"]["name"] == "real200"
+          tools = {t["name"] for t in lines[1]["result"]["tools"]}
+          assert tools == {"real200_audit_url", "real200_audit_sitemap", "real200_check_batch"}, tools
+          print("DOCKER_MCP_SMOKE_PASS:", whoami, sorted(tools))
+          PY
