@@ -23,6 +23,9 @@ Every run outputs a deterministic scorecard (`A+` to `F`), a shareable `1200x630
 git clone https://github.com/grantleyzyf-spec/real200.git
 cd real200
 python3 -m real200 https://example.com --card card.svg --badge badge.svg
+
+# Multi-page sitemap sampling (homepage + sampled inner/docs pages)
+python3 -m real200 check https://example.com --sitemap --sample 10 --fail-under 85
 ```
 
 Or install locally in editable mode:
@@ -69,7 +72,22 @@ Exit codes are built for CI pipelines:
 
 ```yaml
 - name: Verify live site beyond HTTP 200
-  run: python3 -m real200 check https://yoursite.com --fail-under 85 --card report.svg --badge badge.svg
+  uses: grantleyzyf-spec/real200@v0.3.0
+  with:
+    url: https://yoursite.com
+    sitemap: "true"
+    sample: "10"
+    fail-under: "85"
+```
+
+The action automatically publishes a clean Markdown scorecard to `$GITHUB_STEP_SUMMARY` and exposes `score`, `grade`, `ghost-leaks`, and `p0` step outputs.
+
+### Live Auto-Updating README Badge
+
+Embed a cached (6-hour TTL) live grade badge in any repository README — clicking it opens the full interactive report:
+
+```markdown
+[![real200 live grade](https://makeplum.com/real200/badge?url=https%3A%2F%2Fyoursite.com)](https://makeplum.com/real200/?url=https%3A%2F%2Fyoursite.com)
 ```
 
 ---

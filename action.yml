@@ -1,0 +1,134 @@
+name: "real200 Beyond HTTP 200 Audit"
+description: "Fail CI on silent HTTP 200 leaks: empty JS shells, soft-404s, 0-byte downloads, duplicate /en routes, empty JSON-LD, and blocked AI crawlers."
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  url:
+    description: "Target URL or domain to audit (or sitemap.xml URL when sitemap=true)"
+    required: true
+  fail-under:
+    description: "Fail the job if score is below this threshold (0 disables score threshold; P0 leaks still fail)"
+    required: false
+    default: "85"
+  sitemap:
+    description: "Set to 'true' to audit sampled URLs from /sitemap.xml"
+    required: false
+    default: "false"
+  sample:
+    description: "Number of URLs to sample when sitemap=true (default 10, max 50)"
+    required: false
+    default: "10"
+  public-only:
+    description: "Set to 'true' to enforce per-hop SSRF & pinned-IP public-only network guard"
+    required: false
+    default: "true"
+  card:
+    description: "Optional output path for the 1200x630 dark-mode SVG receipt card (single-URL mode)"
+    required: false
+    default: ""
+  badge:
+    description: "Optional output path for the README SVG badge (single-URL mode)"
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: "Overall numeric score (0-100)"
+    value: ${{ steps.run.outputs.score }}
+  grade:
+    description: "Letter grade (A+ through F)"
+    value: ${{ steps.run.outputs.grade }}
+  ghost-leaks:
+    description: "Count of P0 Ghost-200 silent leaks"
+    value: ${{ steps.run.outputs.ghost_leaks }}
+  p0:
+    description: "Total P0 findings"
+    value: ${{ steps.run.outputs.p0 }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Run real200 audit
+      id: run
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_FAIL_UNDER: ${{ inputs.fail-under }}
+        INPUT_SITEMAP: ${{ inputs.sitemap }}
+        INPUT_SAMPLE: ${{ inputs.sample }}
+        INPUT_PUBLIC_ONLY: ${{ inputs.public-only }}
+        INPUT_CARD: ${{ inputs.card }}
+        INPUT_BADGE: ${{ inputs.badge }}
+      run: |
+        python3 - <<'PY'
+        import json, os, subprocess, sys
+
+        cmd = [sys.executable, "-m", "real200", "check", os.environ["INPUT_URL"], "--json"]
+        if int(os.environ.get("INPUT_FAIL_UNDER") or "0") > 0:
+            cmd += ["--fail-under", os.environ["INPUT_FAIL_UNDER"]]
+        if os.environ.get("INPUT_SITEMAP", "").lower() == "true":
+            cmd += ["--sitemap", "--sample", os.environ.get("INPUT_SAMPLE") or "10"]
+        else:
+            if os.environ.get("INPUT_CARD"):
+                cmd += ["--card", os.environ["INPUT_CARD"]]
+            if os.environ.get("INPUT_BADGE"):
+                cmd += ["--badge", os.environ["INPUT_BADGE"]]
+        if os.environ.get("INPUT_PUBLIC_ONLY", "true").lower() == "true":
+            cmd.append("--public-only")
+
+        env = os.environ.copy()
+        env["PYTHONPATH"] = os.environ["ACTION_PATH"] + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        if proc.stderr:
+            print(proc.stderr, file=sys.stderr)
+        data = {}
+        try:
+            data = json.loads(proc.stdout)
+        except Exception:
+            print(proc.stdout)
+            sys.exit(proc.returncode or 2)
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"score={data.get('score', 0)}\n")
+                fh.write(f"grade={data.get('grade', 'F')}\n")
+                fh.write(f"ghost_leaks={data.get('ghost_200_leaks', 0)}\n")
+                fh.write(f"p0={data.get('p0', 0)}\n")
+
+        gh_sum = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh_sum:
+            lines = [
+                f"## real200 Audit — `{data.get('grade', 'F')} ({data.get('score', 0)}/100)`",
+                "",
+                f"- **Target**: `{os.environ['INPUT_URL']}`",
+                f"- **P0 / Ghost-200 Leaks**: `{data.get('p0', 0)}` / `{data.get('ghost_200_leaks', 0)}`",
+            ]
+            if data.get("mode") == "sitemap":
+                lines.append(f"- **Pages Audited**: `{data.get('pages_audited')}/{data.get('sitemap_total_urls')}` (min score `{data.get('min_score')}`)")
+                lines += ["", "| Grade | Score | HTTP | TTFB | URL | Signals |", "|---|---:|---:|---:|---|---|"]
+                for pr in data.get("pages", []):
+                    codes = ", ".join(f["code"] for f in pr.get("findings", [])[:3]) or "ALL_CLEAR"
+                    lines.append(f"| {pr['grade']} | {pr['score']} | {pr['http_status']} | {pr['ttfb_ms']}ms | {pr['final_url']} | `{codes}` |")
+            else:
+                fnds = data.get("findings") or []
+                if not fnds:
+                    lines.append("- **Findings**: `ALL_CLEAR`")
+                else:
+                    lines += ["", "| Severity | Code | Message |", "|---|---|---|"]
+                    for f in fnds:
+                        lines.append(f"| `{f['severity']}` | `{f['code']}` | {f['message']} |")
+            with open(gh_sum, "a", encoding="utf-8") as fh:
+                fh.write("\n".join(lines) + "\n")
+
+        print(json.dumps({k: v for k, v in data.items() if k not in ("pages",)}, indent=2))
+        sys.exit(proc.returncode)
+        PY

@@ -18,6 +18,7 @@ from real200.checker import (
     _audit_json_ld,
     _probe_download,
     _trace_redirects,
+    audit_sitemap,
     audit_url,
     resolve_and_validate_public_url,
     validate_public_url,
@@ -114,6 +115,26 @@ class _MockSiteHandler(http.server.BaseHTTPRequestHandler):
         elif p == "/echo-host":
             host_hdr = self.headers.get("Host", "")
             self._send(200, f"HOST={host_hdr}".encode(), "text/plain")
+        elif p == "/sitemap.xml":
+            base = f"http://127.0.0.1:{self.server.server_address[1]}"
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                f"<url><loc>{base}/</loc></url>"
+                f"<url><loc>{base}/long-docs-quoting-404</loc></url>"
+                "</urlset>"
+            )
+            self._send(200, xml.encode(), "application/xml; charset=utf-8")
+        elif p == "/sitemap-bad.xml":
+            base = f"http://127.0.0.1:{self.server.server_address[1]}"
+            xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                f"<url><loc>{base}/</loc></url>"
+                f"<url><loc>{base}/ghost-spa</loc></url>"
+                "</urlset>"
+            )
+            self._send(200, xml.encode(), "application/xml; charset=utf-8")
         elif p == "/bad-downloads":
             filler = " ".join(["Free resource bundle with multiple archives attached below."] * 25)
             schema = json.dumps({"@context": "https://schema.org", "@type": "Product", "name": "", "sku": "", "offers": []})
@@ -286,6 +307,20 @@ class TestReal200(unittest.TestCase):
             self.assertTrue(body.startswith("HOST=pinned.example"))
         finally:
             conn.close()
+
+    def test_sitemap_sampling_and_cli_mode(self):
+        sm_ok = audit_sitemap(self.base + "/", sample=5)
+        self.assertEqual(sm_ok["mode"], "sitemap")
+        self.assertEqual(sm_ok["sitemap_status"], 200)
+        self.assertEqual(sm_ok["pages_audited"], 2)
+        self.assertEqual(sm_ok["p0"], 0)
+        self.assertEqual(sm_ok["grade"], "A+")
+
+        rc_ok = cli_main(["check", self.base + "/", "--sitemap", "--sample", "5", "--fail-under", "90"])
+        self.assertEqual(rc_ok, 0)
+
+        rc_bad = cli_main(["check", self.base + "/sitemap-bad.xml", "--sitemap", "--sample", "5"])
+        self.assertEqual(rc_bad, 1)
 
 
 if __name__ == "__main__":

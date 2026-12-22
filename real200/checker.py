@@ -14,12 +14,13 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, asdict
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_UA = (
-    "Mozilla/5.0 (compatible; real200/0.2; +https://github.com/grantleyzyf-spec/real200)"
+    "Mozilla/5.0 (compatible; real200/0.3; +https://github.com/grantleyzyf-spec/real200)"
 )
 
 AI_CRAWLERS = [
@@ -925,7 +926,7 @@ def audit_url(
 
     return {
         "tool": "real200",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "input_url": url,
         "final_url": final_url,
@@ -954,4 +955,159 @@ def audit_url(
         "p2": p2,
         "ghost_200_leaks": ghost_200_leaks,
         "findings": [asdict(f) for f in findings],
+    }
+
+
+def _extract_sitemap_locs(xml_bytes: bytes) -> Tuple[List[str], List[str]]:
+    """Parse XML sitemap returning (page_urls, child_sitemap_urls) with stdlib ElementTree."""
+    pages: List[str] = []
+    children: List[str] = []
+    try:
+        root = ET.fromstring(xml_bytes)
+    except Exception:
+        return pages, children
+
+    tag_low = root.tag.lower()
+    if tag_low.endswith("sitemapindex"):
+        for sm in root.iter():
+            if sm.tag.lower().endswith("loc") and sm.text and sm.text.strip():
+                children.append(sm.text.strip())
+    elif tag_low.endswith("urlset"):
+        for loc in root.iter():
+            if loc.tag.lower().endswith("loc") and loc.text and loc.text.strip():
+                pages.append(loc.text.strip())
+    return pages, children
+
+
+def audit_sitemap(
+    url: str,
+    sample: int = 10,
+    timeout: float = 12.0,
+    ua: str = DEFAULT_UA,
+    check_downloads: bool = True,
+    insecure: bool = False,
+    public_only: bool = False,
+) -> Dict[str, Any]:
+    """Fetch a site's sitemap.xml (or explicit sitemap URL) and audit up to N sampled URLs."""
+    raw = (url or "").strip()
+    if not re.match(r"^https?://", raw, re.I):
+        raw = "https://" + raw
+    p = urllib.parse.urlparse(raw)
+    origin = f"{p.scheme}://{p.netloc}"
+    sitemap_url = raw if p.path.lower().endswith(".xml") else (origin + "/sitemap.xml")
+    limit = max(1, min(int(sample or 10), 50))
+
+    sm_res = _http_fetch(
+        sitemap_url,
+        method="GET",
+        timeout=min(timeout, 10.0),
+        ua=ua,
+        follow_redirects=True,
+        max_bytes=1_500_000,
+        insecure=insecure,
+        public_only=public_only,
+    )
+
+    urls: List[str] = []
+    if sm_res["status"] == 200 and sm_res["body"]:
+        pages, child_sitemaps = _extract_sitemap_locs(sm_res["body"])
+        urls.extend(pages)
+        if not urls and child_sitemaps:
+            for child_sm in child_sitemaps[:3]:
+                cres = _http_fetch(
+                    child_sm,
+                    method="GET",
+                    timeout=min(timeout, 8.0),
+                    ua=ua,
+                    follow_redirects=True,
+                    max_bytes=1_500_000,
+                    insecure=insecure,
+                    public_only=public_only,
+                )
+                if cres["status"] == 200 and cres["body"]:
+                    cpages, _ = _extract_sitemap_locs(cres["body"])
+                    urls.extend(cpages)
+                if len(urls) >= limit * 2:
+                    break
+
+    # Deduplicate while preserving order; always keep root homepage first if not an explicit .xml
+    dedup: List[str] = []
+    seen = set()
+    if not p.path.lower().endswith(".xml"):
+        root_u = raw if p.path else origin + "/"
+        dedup.append(root_u)
+        seen.add(root_u)
+    for u in urls:
+        if u not in seen and re.match(r"^https?://", u, re.I):
+            seen.add(u)
+            dedup.append(u)
+
+    # Evenly sample across sitemap when total > limit so deep pages are covered alongside top pages
+    if len(dedup) > limit:
+        picked = [dedup[0]]
+        rest = dedup[1:]
+        need = limit - 1
+        step = len(rest) / float(need)
+        for i in range(need):
+            picked.append(rest[min(int(i * step), len(rest) - 1)])
+        targets = picked
+    else:
+        targets = dedup[:limit]
+
+    if not targets:
+        targets = [origin + "/"]
+
+    def _run_one(target_u: str) -> Dict[str, Any]:
+        is_root = urllib.parse.urlparse(target_u).path in ("", "/")
+        return audit_url(
+            target_u,
+            timeout=timeout,
+            ua=ua,
+            check_downloads=check_downloads,
+            check_en_duplicate=is_root,
+            insecure=insecure,
+            public_only=public_only,
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(targets))) as ex:
+        reports = list(ex.map(_run_one, targets))
+
+    scores = [int(r.get("score", 0)) for r in reports]
+    avg_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+    min_score = min(scores) if scores else 0
+    total_p0 = sum(int(r.get("p0", 0)) for r in reports)
+    total_leaks = sum(int(r.get("ghost_200_leaks", 0)) for r in reports)
+    if total_p0 > 0:
+        overall_score = min(int(round(avg_score)), 64)
+    else:
+        overall_score = int(round(avg_score))
+    if overall_score >= 95:
+        grade = "A+"
+    elif overall_score >= 90:
+        grade = "A"
+    elif overall_score >= 80:
+        grade = "B"
+    elif overall_score >= 65:
+        grade = "C"
+    elif overall_score >= 50:
+        grade = "D"
+    else:
+        grade = "F"
+
+    return {
+        "tool": "real200",
+        "version": "0.3.0",
+        "mode": "sitemap",
+        "checked_at": _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "sitemap_url": sitemap_url,
+        "sitemap_status": sm_res["status"],
+        "sitemap_total_urls": len(dedup),
+        "pages_audited": len(reports),
+        "score": overall_score,
+        "avg_score": avg_score,
+        "min_score": min_score,
+        "grade": grade,
+        "p0": total_p0,
+        "ghost_200_leaks": total_leaks,
+        "pages": reports,
     }
