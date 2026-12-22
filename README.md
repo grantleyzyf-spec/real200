@@ -39,7 +39,7 @@ python3 -m real200 https://example.com --fail-under 85
 ### Sample Terminal Output
 
 ```text
-real200 v0.5.1  |  https://example.com/
+real200 v0.5.2  |  https://example.com/
 ====================================================================
 Grade: A+ (100/100)  |  HTTP 200  |  Ghost-200 leaks: 0  |  TTFB: 142ms
 Words: 640  |  Bytes: 24810  |  Redirects: 0  |  Schemas: 2  |  Downloads checked: 1
@@ -73,7 +73,7 @@ Exit codes are built for CI pipelines:
 
 ```yaml
 - name: Verify live site beyond HTTP 200
-  uses: grantleyzyf-spec/real200@v0.5.1
+  uses: grantleyzyf-spec/real200@v0.5.2
   with:
     url: https://yoursite.com
     sitemap: "true"

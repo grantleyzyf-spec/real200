@@ -1,5 +1,5 @@
 name: "real200 Beyond HTTP 200 Audit"
-description: "Fail CI on silent HTTP 200 leaks: empty JS shells, soft-404s, 0-byte downloads, duplicate /en routes, empty JSON-LD, and blocked AI crawlers."
+description: "Fail CI on silent HTTP 200 leaks: empty JS shells, soft-404s, 0-byte downloads, empty JSON-LD, and AI crawlers."
 branding:
   icon: "shield"
   color: "green"
