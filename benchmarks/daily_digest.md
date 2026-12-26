@@ -1,4 +1,4 @@
-# real200 Daily Truth Index Digest (2026-12-26T02:42:37Z)
+# real200 Daily Truth Index Digest (2026-12-26T23:00:29Z)
 
 - **Sites Audited**: `50`
 - **Cohort Average Score**: `92.0/100`
@@ -18,11 +18,11 @@
 
 | Site | Category | Grade | Score | TTFB | Words |
 |---|---|---|---:|---:|---:|
-| Astro | Open-Source Frameworks | A+ | 100 | 72ms | 1011 |
-| Polar.sh | Indie & Creator Tools | A+ | 100 | 77ms | 1394 |
-| FastAPI | Open-Source Frameworks | A+ | 100 | 92ms | 2918 |
-| Fly.io | Cloud & Dev Infra | A+ | 100 | 124ms | 906 |
-| Hugging Face | AI Labs & Docs | A+ | 100 | 129ms | 737 |
+| Astro | Open-Source Frameworks | A+ | 100 | 97ms | 1011 |
+| Hugging Face | AI Labs & Docs | A+ | 100 | 111ms | 733 |
+| Framer | Indie & Creator Tools | A+ | 100 | 139ms | 1439 |
+| FastAPI | Open-Source Frameworks | A+ | 100 | 147ms | 2918 |
+| Go.dev | Open-Source Frameworks | A+ | 100 | 181ms | 1168 |
 
 ## Active Ghost-200 P0 Alerts
 
