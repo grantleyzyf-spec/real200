@@ -1,6 +1,8 @@
 <div align="center">
 
 <h1>🛡️ real200</h1>
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-grantleyzyf-spec-real200-9c296c95/badge.svg)](https://www.tensorblock.co/mcp/servers/github-grantleyzyf-spec-real200-9c296c95)
+
 
 <p><strong>HTTP 200 never proves your site works.</strong></p>
 
