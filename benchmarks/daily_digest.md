@@ -1,7 +1,7 @@
-# real200 Daily Truth Index Digest (2026-12-29T23:00:37Z)
+# real200 Daily Truth Index Digest (2026-12-30T03:11:08Z)
 
 - **Sites Audited**: `50`
-- **Cohort Average Score**: `92.0/100`
+- **Cohort Average Score**: `92.1/100`
 - **Clean A+/A Sites**: `39` (`12` scored `100/100`)
 - **Sites With Active Ghost-200 P0 Leaks**: `2` (`2` total leaks)
 
@@ -10,7 +10,7 @@
 | Category | Sites | Avg Score | Clean A+/A | Ghost-200 Leaks |
 |---|---:|---:|---:|---:|
 | Cloud & Dev Infra | 13 | 96.3 | 13 | 0 |
-| Indie & Creator Tools | 12 | 94.0 | 11 | 1 |
+| Indie & Creator Tools | 12 | 94.3 | 11 | 1 |
 | AI Labs & Docs | 12 | 89.8 | 9 | 0 |
 | Open-Source Frameworks | 13 | 87.8 | 6 | 1 |
 
@@ -18,11 +18,11 @@
 
 | Site | Category | Grade | Score | TTFB | Words |
 |---|---|---|---:|---:|---:|
-| Hugging Face | AI Labs & Docs | A+ | 100 | 69ms | 741 |
-| Astro | Open-Source Frameworks | A+ | 100 | 104ms | 1012 |
-| Railway | Cloud & Dev Infra | A+ | 100 | 108ms | 1381 |
-| Go.dev | Open-Source Frameworks | A+ | 100 | 117ms | 1168 |
-| Ollama | AI Labs & Docs | A+ | 100 | 118ms | 462 |
+| Framer | Indie & Creator Tools | A+ | 100 | 84ms | 1439 |
+| Hugging Face | AI Labs & Docs | A+ | 100 | 101ms | 740 |
+| Astro | Open-Source Frameworks | A+ | 100 | 107ms | 1012 |
+| Polar.sh | Indie & Creator Tools | A+ | 100 | 108ms | 1394 |
+| Cal.com | Indie & Creator Tools | A+ | 100 | 124ms | 3911 |
 
 ## Active Ghost-200 P0 Alerts
 
