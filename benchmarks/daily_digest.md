@@ -1,4 +1,4 @@
-# real200 Daily Truth Index Digest (2026-12-30T03:11:08Z)
+# real200 Daily Truth Index Digest (2026-12-30T23:00:41Z)
 
 - **Sites Audited**: `50`
 - **Cohort Average Score**: `92.1/100`
@@ -10,19 +10,19 @@
 | Category | Sites | Avg Score | Clean A+/A | Ghost-200 Leaks |
 |---|---:|---:|---:|---:|
 | Cloud & Dev Infra | 13 | 96.3 | 13 | 0 |
-| Indie & Creator Tools | 12 | 94.3 | 11 | 1 |
-| AI Labs & Docs | 12 | 89.8 | 9 | 0 |
+| Indie & Creator Tools | 12 | 93.7 | 11 | 1 |
+| AI Labs & Docs | 12 | 90.7 | 9 | 0 |
 | Open-Source Frameworks | 13 | 87.8 | 6 | 1 |
 
 ## Top 5 Cleanest Sites
 
 | Site | Category | Grade | Score | TTFB | Words |
 |---|---|---|---:|---:|---:|
-| Framer | Indie & Creator Tools | A+ | 100 | 84ms | 1439 |
-| Hugging Face | AI Labs & Docs | A+ | 100 | 101ms | 740 |
-| Astro | Open-Source Frameworks | A+ | 100 | 107ms | 1012 |
-| Polar.sh | Indie & Creator Tools | A+ | 100 | 108ms | 1394 |
-| Cal.com | Indie & Creator Tools | A+ | 100 | 124ms | 3911 |
+| Framer | Indie & Creator Tools | A+ | 100 | 73ms | 1439 |
+| Hugging Face | AI Labs & Docs | A+ | 100 | 86ms | 740 |
+| Go.dev | Open-Source Frameworks | A+ | 100 | 127ms | 1168 |
+| Astro | Open-Source Frameworks | A+ | 100 | 128ms | 1012 |
+| FastAPI | Open-Source Frameworks | A+ | 100 | 138ms | 2922 |
 
 ## Active Ghost-200 P0 Alerts
 
@@ -33,4 +33,6 @@
 
 ## Notable Movers (>=10pt Swing or Leak Status Change)
 
-No >=10pt swings or Ghost-200 status changes since the previous run.
+| Site | Category | Previous | Current | Delta | Leaks |
+|---|---|---|---|---:|---|
+| DeepSeek Docs | AI Labs & Docs | A 90 | A+ 100 | +10 | 0 -> 0 |
