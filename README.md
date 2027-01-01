@@ -201,7 +201,11 @@ Run `real200` as a zero-dependency **stdio MCP server** in Claude Code, Codex, o
 | :--- | :--- |
 | [**Horizon Studio**](https://github.com/grantleyzyf-spec/horizon-studio) | Daily AI news radar &amp; zero-server Web Admin that ingests `real200` 50-site anomalies, runs pre-analysis link truth checks, and includes a live **`real200` Site Health** dashboard tab |
 | [**50 Free AI Dev Tools**](https://github.com/grantleyzyf-spec/50-free-ai-dev-tools) | 50 hand-picked official free AI APIs, coding agents &amp; hosting tiers — audited daily by `real200` |
-| [**makeplum.com/real200**](https://makeplum.com/real200/) | Free hosted web checker, interactive diagnostic report &amp; live README badge endpoint |
+| [**makeplum.com/real200**](https://makeplum.com/real200/) | Free hosted 11-crawler AI search visibility &amp; GEO audit checking ChatGPT, Perplexity &amp; Google AI access in 10 seconds |
+| [**MakePlum AI Atlas**](https://makeplum.com/atlas/) | Daily revenue, pricing &amp; traffic teardowns of 85+ profitable AI tools ($0 free snapshot, $19 one-time Pro Pack) |
+| [**PlumDeck by MakePlum**](https://makeplum.com/tools/plumdeck) | Convert Chinese &amp; English Word (`.docx`) or Markdown files into native editable 16:9 PowerPoint (`.pptx`) with speaker notes (3 free/30d, $12/mo Personal) |
+
+Official Studio Home: https://makeplum.com/ · Official X: https://x.com/Grantmakepl
 
 ---
 
